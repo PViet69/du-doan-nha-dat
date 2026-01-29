@@ -211,14 +211,79 @@ def extract_location_from_address(df):
         df['Address_lower'] = df['Address'].str.lower()
     
     def _extract_city(address):
-        """Trích xuất Thành phố/Tỉnh (phần cuối cùng sau dấu phẩy)."""
+        """Trích xuất và chuẩn hóa tên Thành phố/Tỉnh."""
         if pd.isna(address):
-            return 'Unknown'
+            return 'Other'
+            
+        # Clean string
+        def clean_text(text):
+            if not isinstance(text, str): return ''
+            text = text.lower().strip()
+            text = text.rstrip('.') # Xóa dấu chấm cuối
+            # Xóa prefix
+            for prefix in ['tp.', 'tp ', 'tỉnh ', 'thành phố ']:
+                if text.startswith(prefix):
+                    text = text[len(prefix):].strip()
+            return text
+
         parts = str(address).split(',')
-        if len(parts) >= 1:
-            city = parts[-1].strip()
-            return city if city else 'Unknown'
-        return 'Unknown'
+        if not parts: return 'Other'
+        
+        # Candidates: Check last part, then 2nd to last part
+        candidates = [clean_text(p) for p in parts[::-1] if p.strip()] # Reverse order
+        
+        # Mapping Dictionary (based on user data analysis)
+        mapping = {
+            'hồ chí minh': 'Hồ Chí Minh', 'hcm': 'Hồ Chí Minh', 'tphcm': 'Hồ Chí Minh', 'sai gon': 'Hồ Chí Minh', 'sài gòn': 'Hồ Chí Minh',
+            'hà nội': 'Hà Nội', 'hn': 'Hà Nội', 'ha noi': 'Hà Nội', 'thủ đô hà nội': 'Hà Nội',
+            'đà nẵng': 'Đà Nẵng',
+            'hải phòng': 'Hải Phòng',
+            'cần thơ': 'Cần Thơ',
+            'bình dương': 'Bình Dương',
+            'đồng nai': 'Đồng Nai',
+            'khánh hòa': 'Khánh Hòa', 'nha trang': 'Khánh Hòa', 'cam ranh': 'Khánh Hòa',
+            'bà rịa vũng tàu': 'Bà Rịa - Vũng Tàu', 'vũng tàu': 'Bà Rịa - Vũng Tàu', 'vt': 'Bà Rịa - Vũng Tàu',
+            'long an': 'Long An',
+            'tiền giang': 'Tiền Giang',
+            'kiên giang': 'Kiên Giang', 'phú quốc': 'Kiên Giang',
+            'lâm đồng': 'Lâm Đồng', 'đà lạt': 'Lâm Đồng', 'bảo lộc': 'Lâm Đồng',
+            'quảng ninh': 'Quảng Ninh', 'hạ long': 'Quảng Ninh',
+            'bắc ninh': 'Bắc Ninh',
+            'hưng yên': 'Hưng Yên',
+            'vĩnh phúc': 'Vĩnh Phúc',
+            'nghệ an': 'Nghệ An', 'vinh': 'Nghệ An',
+            'thanh hóa': 'Thanh Hóa',
+            'bình thuận': 'Bình Thuận', 'phan thiết': 'Bình Thuận',
+            'bình định': 'Bình Định', 'quy nhơn': 'Bình Định',
+            'thừa thiên huế': 'Thừa Thiên Huế', 'huế': 'Thừa Thiên Huế',
+            'bắc giang': 'Bắc Giang', 'hải dương': 'Hải Dương', 'thái nguyên': 'Thái Nguyên',
+            'nam định': 'Nam Định', 'quảng nam': 'Quảng Nam', 'quảng ngãi': 'Quảng Ngãi', 
+            'phú thọ': 'Phú Thọ', 'thái bình': 'Thái Bình', 'hà tĩnh': 'Hà Tĩnh',
+            'hòa bình': 'Hòa Bình', 'bình phước': 'Bình Phước', 'tây ninh': 'Tây Ninh',
+            'đắk lắk': 'Đắk Lắk', 'buôn ma thuột': 'Đắk Lắk', 'dak lak': 'Đắk Lắk',
+            'hậu giang': 'Hậu Giang', 'đồng tháp': 'Đồng Tháp', 'vĩnh long': 'Vĩnh Long',
+            'trà vinh': 'Trà Vinh', 'bến tre': 'Bến Tre', 'an giang': 'An Giang',
+            'sóc trăng': 'Sóc Trăng', 'bạc liêu': 'Bạc Liêu', 'cà mau': 'Cà Mau',
+            'kon tum': 'Kon Tum', 'gia lai': 'Gia Lai', 'pleiku': 'Gia Lai',
+            'đắk nông': 'Đắk Nông', 'ninh thuận': 'Ninh Thuận', 'phan rang': 'Ninh Thuận',
+            'phú yên': 'Phú Yên', 'quảng bình': 'Quảng Bình', 'quảng trị': 'Quảng Trị',
+            'tuyên quang': 'Tuyên Quang', 'yên bái': 'Yên Bái', 'lào cai': 'Lào Cai',
+            'điện biên': 'Điện Biên', 'lai châu': 'Lai Châu', 'sơn la': 'Sơn La',
+            'hà giang': 'Hà Giang', 'cao bằng': 'Cao Bằng', 'bắc kạn': 'Bắc Kạn',
+            'lạng sơn': 'Lạng Sơn', 'ninh bình': 'Ninh Bình', 'hà nam': 'Hà Nam'
+        }
+        
+        for cand in candidates:
+            # Check exact match in mapping keys
+            if cand in mapping:
+                return mapping[cand]
+            
+            # Check containment (e.g. "bình dương (gần cafe...)" contains "bình dương")
+            for k, v in mapping.items():
+                if k in cand:
+                    return v
+                    
+        return 'Other'
     
     def _extract_district(address):
         """Trích xuất Quận/Huyện (phần thứ 2 từ cuối)."""
@@ -226,19 +291,16 @@ def extract_location_from_address(df):
             return 'Unknown'
         parts = str(address).split(',')
         if len(parts) >= 2:
-            district = parts[-2].strip()
-            return district if district else 'Unknown'
+            return parts[-2].strip()
         return 'Unknown'
     
     def _extract_project(address_lower):
         """Trích xuất tên dự án nếu có."""
-        if pd.isna(address_lower):
-            return None
+        if pd.isna(address_lower): return None
         address_lower = str(address_lower)
-        project_keywords = ['dự án', 'khu đô thị', 'kđt']
+        project_keywords = ['dự án', 'khu đô thị', 'kđt', 'chung cư', 'căn hộ', 'residence']
         for kw in project_keywords:
             if kw in address_lower:
-                # Lấy phần trước dấu phẩy đầu tiên làm tên dự án
                 parts = address_lower.split(',')
                 return parts[0].strip() if parts else None
         return None
