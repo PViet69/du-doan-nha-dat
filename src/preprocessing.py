@@ -141,23 +141,10 @@ def encode_categorical_columns(df):
         furniture_map = {'Full': 2, 'Basic': 1}
         df['Furniture state'] = df['Furniture state'].map(furniture_map).fillna(0).astype(int)
 
-    # --- House Direction: Target Encoding ---
-    if 'House direction' in df.columns and 'Price' in df.columns and 'Area' in df.columns:
-        df['_price_per_m2'] = df['Price'] / df['Area']
-        df['House direction'] = df['House direction'].fillna('Unknown')
-        target_means_house = df.groupby('House direction')['_price_per_m2'].mean()
-        df['House direction'] = df['House direction'].map(target_means_house)
-
-    # --- Balcony Direction: Target Encoding ---
-    if 'Balcony direction' in df.columns and 'Price' in df.columns and 'Area' in df.columns:
-        if '_price_per_m2' not in df.columns:
-            df['_price_per_m2'] = df['Price'] / df['Area']
-        df['Balcony direction'] = df['Balcony direction'].fillna('Unknown')
-        target_means_balcony = df.groupby('Balcony direction')['_price_per_m2'].mean()
-        df['Balcony direction'] = df['Balcony direction'].map(target_means_balcony)
-
+    # --- House Direction & Balcony Direction: REMOVED ---
+ 
     # Xóa cột tạm
-    df = df.drop(columns=['_is_project', '_price_per_m2'], errors='ignore')
+    df = df.drop(columns=['_is_project', '_price_per_m2', 'House direction', 'Balcony direction'], errors='ignore')
     
     return df
 

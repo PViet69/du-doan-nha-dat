@@ -57,9 +57,10 @@ model_choice = st.sidebar.radio(
 )
 
 st.sidebar.header("⚙️ Hyperparameters")
-n_estimators = st.sidebar.slider("Số cây (iterations)", 100, 2000, 500, 100)
+n_estimators = st.sidebar.slider("Số cây (iterations)", 100, 20000, 500, 100)
 max_depth = st.sidebar.slider("Độ sâu", 3, 12, 6, 1)
-learning_rate = st.sidebar.slider("Learning rate", 0.01, 0.2, 0.05, 0.01)
+learning_rate = st.sidebar.slider("Learning rate", 0.001, 0.2, 0.05, 0.001, format="%.3f")
+early_stopping = st.sidebar.number_input("Early Stopping Rounds", 10, 500, 50)
 
 st.sidebar.header("📂 Dữ liệu")
 remove_outliers_flag = st.sidebar.checkbox("🧹 Lọc nhiễu", value=True)
@@ -131,7 +132,7 @@ with tab2:
             'n_estimators': n_estimators,
             'max_depth': max_depth,
             'learning_rate': learning_rate,
-            'early_stopping_rounds': 50,
+            'early_stopping_rounds': early_stopping,
             'random_state': random_state,
             'n_jobs': -1
         }
@@ -164,12 +165,16 @@ with tab2:
             
             if model_choice == "LightGBM" or model_choice == "Ensemble (Cả 3)":
                 lgb_model = lgb.LGBMRegressor(**params_lgb)
-                lgb_model.fit(X_train, y_train, eval_set=[(X_test, y_test)])
+                lgb_model.fit(
+                    X_train, y_train, 
+                    eval_set=[(X_test, y_test)], 
+                    callbacks=[lgb.early_stopping(stopping_rounds=early_stopping, verbose=False)]
+                )
                 results['LightGBM'] = lgb_model
             
             if model_choice == "CatBoost" or model_choice == "Ensemble (Cả 3)":
                 cat_model = CatBoostRegressor(**params_cat)
-                cat_model.fit(X_train, y_train, eval_set=[(X_test, y_test)], verbose=False)
+                cat_model.fit(X_train, y_train, eval_set=[(X_test, y_test)], verbose=False, early_stopping_rounds=early_stopping)
                 results['CatBoost'] = cat_model
         
         # Evaluate each model
@@ -351,11 +356,6 @@ with tab3:
                 format_func=lambda x: {2:"✨ Đầy đủ", 1:"🛋️ Cơ bản", 0:"🔲 Không"}[x],
                 index=1
             )
-            house_dir = st.selectbox(
-                "Hướng nhà",
-                ["Đông", "Tây", "Nam", "Bắc", "Đông - Bắc", "Đông - Nam", "Tây - Bắc", "Tây - Nam"],
-                index=4
-            )
         
         if st.button("🔮 DỰ ĐOÁN GIÁ", type="primary", use_container_width=True):
             with st.spinner("Đang xử lý địa chỉ và tính toán..."):
@@ -365,8 +365,6 @@ with tab3:
                     'Area': area,
                     'Frontage': frontage if frontage > 0 else np.nan,
                     'Access Road': access_road if access_road > 0 else np.nan,
-                    'House direction': house_dir,
-                    'Balcony direction': house_dir,  # Giả định cùng hướng
                     'Floors': floors,
                     'Bedrooms': bedrooms,
                     'Bathrooms': bathrooms,
